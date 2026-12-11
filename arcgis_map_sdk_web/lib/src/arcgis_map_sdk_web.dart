@@ -9,6 +9,7 @@ import 'package:arcgis_map_sdk_web/assets.dart';
 import 'package:arcgis_map_sdk_web/js_interop/interop.dart';
 import 'package:arcgis_map_sdk_web/src/arcgis_map_web_controller.dart';
 import 'package:arcgis_map_sdk_web/src/basemap_style_layers.dart';
+import 'package:arcgis_map_sdk_web/src/camera.dart';
 import 'package:arcgis_map_sdk_web/src/esri_request_interceptors.dart';
 import 'package:arcgis_map_sdk_web/src/model_extension.dart';
 import 'package:arcgis_map_sdk_web/src/mouse_cursor_css.dart';
@@ -774,7 +775,7 @@ class ArcgisMapWeb extends ArcgisMapPlatform {
           ? animationOptions.toMap().jsify()! as JSObject
           : null;
 
-      await view.goTo(jsTarget, options).toDart;
+      await goToOnceReady(view, jsTarget, options);
     } catch (e, stack) {
       developer.log('Error moving camera',
           name: 'arcgis_map_sdk_web', error: e, stackTrace: stack, level: 1000);
@@ -820,7 +821,7 @@ class ArcgisMapWeb extends ArcgisMapPlatform {
       final options =
           padding != null ? {'padding': padding}.jsify()! as JSObject : null;
 
-      await view.goTo(target, options).toDart;
+      await goToOnceReady(view, target, options);
     } catch (e, stack) {
       developer.log('Error moving camera to points',
           name: 'arcgis_map_sdk_web', error: e, stackTrace: stack, level: 1000);
@@ -1295,7 +1296,7 @@ class ArcgisMapWeb extends ArcgisMapPlatform {
 
       final target = {'zoom': newZoom}.jsify()! as JSObject;
 
-      await view.goTo(target, options).toDart;
+      await goToOnceReady(view, target, options);
       return true;
     } catch (e, stack) {
       developer.log('Error zooming in',
@@ -1321,7 +1322,7 @@ class ArcgisMapWeb extends ArcgisMapPlatform {
 
       final target = {'zoom': newZoom}.jsify()! as JSObject;
 
-      await view.goTo(target, options).toDart;
+      await goToOnceReady(view, target, options);
       return true;
     } catch (e, stack) {
       developer.log('Error zooming out',

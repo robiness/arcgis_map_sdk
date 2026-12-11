@@ -402,6 +402,13 @@ class FakeView {
   ({double latitude, double longitude})? Function(double x, double y)
       mapPointAt = (x, y) => null;
 
+  /// Whether the view is ready. `goTo` fails on a view that is not, as it does
+  /// on a real one.
+  bool ready = true;
+
+  /// The target of every `goTo` that went through, in order.
+  final List<JSObject> goToTargets = [];
+
   /// Makes `toMap` throw, as it does for a view that is not ready.
   bool toMapThrows = false;
 
@@ -432,6 +439,16 @@ class FakeView {
         _handlers[name]?.remove(callback);
       }
     }).js;
+  }
+
+  JSPromise<JSObject?> goTo(JSObject target, [JSObject? options]) {
+    if (!ready) {
+      return Future<JSObject?>.error(
+        StateError("Cannot read properties of undefined (reading 'animation')"),
+      ).toJS;
+    }
+    goToTargets.add(target);
+    return Future<JSObject?>.value().toJS;
   }
 
   JsPoint? toMap(JSObject screenPoint) {
@@ -558,4 +575,41 @@ void _installOnEsri(String name, JSAny value) {
   }
   esri[name] = value;
   globalContext['esri'] = esri;
+}
+
+/// `reactiveUtils`, as far as the plugin waits on it: [whenOnce] resolves
+/// once its getter returns true, which it checks again on each [recheck].
+@JSExport()
+class FakeReactiveUtils {
+  late final JsReactiveUtils js =
+      createJSInteropWrapper(this) as JsReactiveUtils;
+
+  final List<({JSFunction getValue, Completer<JSAny?> done})> _waiting = [];
+
+  JSPromise<JSAny?> whenOnce(JSFunction getValue) {
+    final done = Completer<JSAny?>();
+    _waiting.add((getValue: getValue, done: done));
+    recheck();
+    return done.future.toJS;
+  }
+
+  /// Resolves every wait whose getter now returns true.
+  void recheck() {
+    for (final wait in List.of(_waiting)) {
+      if (wait.getValue.callAsFunction().dartify() == true) {
+        _waiting.remove(wait);
+        wait.done.complete(null);
+      }
+    }
+  }
+}
+
+/// Puts a fake `reactiveUtils` on the page for the rest of the test.
+FakeReactiveUtils installFakeReactiveUtils() {
+  final previous = globalContext['reactiveUtils'];
+  addTearDown(() => globalContext['reactiveUtils'] = previous);
+
+  final fake = FakeReactiveUtils();
+  globalContext['reactiveUtils'] = fake.js;
+  return fake;
 }
